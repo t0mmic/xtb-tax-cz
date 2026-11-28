@@ -13,7 +13,6 @@ const SECTION_TITLES = [
   "Přehled zisků a ztrát na STC/ETF (Profit Loss Summary STC)",
   "Přehled zisků a ztrát na STC (Profit Loss Summary STC)",
   "Přehled zisků a ztrát na Frakčních právech (Profit Loss Summary Fractional Rights)",
-  "Přehled zisků a ztrát na CFD (Profit Loss Summary CFD)",
   "Souhrn zisku a ztráty s úpravami (Profit Loss Summary with adjustments)",
   "Seznam transakcí na STC/ETF (List of Stock Transactions)",
   "Seznam transakcí s Frakčními právy (List of Fractional Shares Transactions)",
@@ -392,6 +391,13 @@ function setFontColor(cell, color) {
   cell.style = style;
 }
 
+function formatTotalCell(cell) {
+  const style = cell.style ? JSON.parse(JSON.stringify(cell.style)) : {};
+  style.font = { ...(style.font || {}), bold: true, color: { argb: "FFFFFFFF" } };
+  style.alignment = { ...(style.alignment || {}), horizontal: "center", vertical: "middle" };
+  cell.style = style;
+}
+
 function clearFill(cell, color) {
   if (cell.fill?.fgColor?.argb !== color) return;
   const style = cell.style ? JSON.parse(JSON.stringify(cell.style)) : {};
@@ -704,13 +710,12 @@ async function buildReport({
   summaryRows.forEach((row, index) => {
     [3, 4, 5].forEach((column, bucket) => {
       sheet.getCell(13 + index, column).value = row[bucket];
-      setNumberFormat(sheet.getCell(13 + index, column), '#,##0.00;[Red]-#,##0.00');
+      setNumberFormat(sheet.getCell(13 + index, column), '0.00;[Red]-0.00');
       setFill(sheet.getCell(13 + index, column), RESULT_FILL, true);
     });
   });
-  sheet.getCell("D34").value = "CFD";
-  sheet.getCell("D35").value = "Celkem v: CZK (Total in: CZK)";
-  sheet.getCell("E35").value = totals.cfd;
+  sheet.getCell("B35").value = "Součet (Total)";
+  sheet.getCell("C35").value = "CZK";
 
   const writeAccountSummary = (records, productType) => records.map((record) => [
       record.account.account,
@@ -837,11 +842,11 @@ async function buildReport({
       dateColumns: [6, 10],
       numberFormats: {
         8: "0.00",
-        11: '#,##0.00;[Red]-#,##0.00',
-        12: '#,##0.00;[Red]-#,##0.00',
-        13: '#,##0.00;[Red]-#,##0.00',
+        11: '0.00;[Red]-0.00',
+        12: '0.00;[Red]-0.00',
+        13: '0.00;[Red]-0.00',
         14: "0.0000",
-        15: '#,##0.00;[Red]-#,##0.00',
+        15: '0.00;[Red]-0.00',
       },
       rateColumns: [14],
       resultColumns: [15],
@@ -854,12 +859,12 @@ async function buildReport({
       dateColumns: [6],
       numberFormats: {
         8: "0.00",
-        10: '#,##0.00;[Red]-#,##0.00',
-        11: '#,##0.00;[Red]-#,##0.00',
-        12: '#,##0.00;[Red]-#,##0.00',
-        13: '#,##0.00;[Red]-#,##0.00',
+        10: '0.00;[Red]-0.00',
+        11: '0.00;[Red]-0.00',
+        12: '0.00;[Red]-0.00',
+        13: '0.00;[Red]-0.00',
         14: "0.0000",
-        15: '#,##0.00;[Red]-#,##0.00',
+        15: '0.00;[Red]-0.00',
       },
       rateColumns: [14],
       resultColumns: [15],
@@ -880,10 +885,10 @@ async function buildReport({
       normalizeRowStyles: true,
       dateColumns: [5],
       numberFormats: {
-        6: '#,##0.00;[Red]-#,##0.00',
-        9: '#,##0.00;[Red]-#,##0.00',
+        6: '0.00;[Red]-0.00',
+        9: '0.00;[Red]-0.00',
         10: "0.0000",
-        11: '#,##0.00;[Red]-#,##0.00',
+        11: '0.00;[Red]-0.00',
       },
       rateColumns: [10],
       resultColumns: [11],
@@ -900,11 +905,11 @@ async function buildReport({
       normalizeRowStyles: true,
       dateColumns: [5],
       numberFormats: {
-        6: '#,##0.00;[Red]-#,##0.00',
-        7: '#,##0.00;[Red]-#,##0.00',
+        6: '0.00;[Red]-0.00',
+        7: '0.00;[Red]-0.00',
         9: "0.000",
         11: "0.0000",
-        12: '#,##0.00;[Red]-#,##0.00',
+        12: '0.00;[Red]-0.00',
       },
       rateColumns: [11],
       resultColumns: [12],
@@ -921,10 +926,10 @@ async function buildReport({
       normalizeRowStyles: true,
       dateColumns: [7],
       numberFormats: {
-        8: '#,##0.00;[Red]-#,##0.00',
-        10: '#,##0.00;[Red]-#,##0.00',
+        8: '0.00;[Red]-0.00',
+        10: '0.00;[Red]-0.00',
         11: "0.0000",
-        12: '#,##0.00;[Red]-#,##0.00',
+        12: '0.00;[Red]-0.00',
       },
       rateColumns: [11],
       resultColumns: [12],
@@ -942,20 +947,20 @@ async function buildReport({
       dateColumns: [6, 13],
       numberFormats: {
         8: "0.00",
-        11: '#,##0.00;[Red]-#,##0.00',
-        12: '#,##0.00;[Red]-#,##0.00',
-        15: '#,##0.00;[Red]-#,##0.00',
-        16: '#,##0.00;[Red]-#,##0.00',
-        17: '#,##0.00;[Red]-#,##0.00',
+        11: '0.00;[Red]-0.00',
+        12: '0.00;[Red]-0.00',
+        15: '0.00;[Red]-0.00',
+        16: '0.00;[Red]-0.00',
+        17: '0.00;[Red]-0.00',
         18: "0.0000",
         19: "0.0000",
         20: "0.0000",
-        21: '#,##0.00;[Red]-#,##0.00',
+        21: '0.00;[Red]-0.00',
         22: "0.0000",
-        23: '#,##0.00;[Red]-#,##0.00',
+        23: '0.00;[Red]-0.00',
         24: "0.0000",
-        25: '#,##0.00;[Red]-#,##0.00',
-        26: '#,##0.00;[Red]-#,##0.00',
+        25: '0.00;[Red]-0.00',
+        26: '0.00;[Red]-0.00',
       },
       rateColumns: [20, 22, 24],
       resultColumns: [21, 23, 25, 26],
@@ -968,20 +973,20 @@ async function buildReport({
       dateColumns: [6, 13],
       numberFormats: {
         8: "0.0000",
-        11: '#,##0.00;[Red]-#,##0.00',
-        12: '#,##0.00;[Red]-#,##0.00',
-        15: '#,##0.00;[Red]-#,##0.00',
-        16: '#,##0.00;[Red]-#,##0.00',
-        17: '#,##0.00;[Red]-#,##0.00',
+        11: '0.00;[Red]-0.00',
+        12: '0.00;[Red]-0.00',
+        15: '0.00;[Red]-0.00',
+        16: '0.00;[Red]-0.00',
+        17: '0.00;[Red]-0.00',
         18: "0.0000",
         19: "0.0000",
         20: "0.0000",
-        21: '#,##0.00;[Red]-#,##0.00',
+        21: '0.00;[Red]-0.00',
         22: "0.0000",
-        23: '#,##0.00;[Red]-#,##0.00',
+        23: '0.00;[Red]-0.00',
         24: "0.0000",
-        25: '#,##0.00;[Red]-#,##0.00',
-        26: '#,##0.00;[Red]-#,##0.00',
+        25: '0.00;[Red]-0.00',
+        26: '0.00;[Red]-0.00',
       },
       rateColumns: [20, 22, 24],
       resultColumns: [21, 23, 25, 26],
@@ -990,63 +995,67 @@ async function buildReport({
     {
       title: "Přehled zisků a ztrát na Frakčních právech (Profit Loss Summary Fractional Rights)",
       offset: 5,
+      normalizeRowStyles: true,
       values: fractionalSummaryRows,
       numberFormats: {
-        5: '#,##0.00;[Red]-#,##0.00',
-        7: '#,##0.00;[Red]-#,##0.00',
-        8: '#,##0.00;[Red]-#,##0.00',
-        9: '#,##0.00;[Red]-#,##0.00',
-        10: '#,##0.00;[Red]-#,##0.00',
-        11: '#,##0.00;[Red]-#,##0.00',
-        13: '#,##0.00;[Red]-#,##0.00',
-        14: '#,##0.00;[Red]-#,##0.00',
-        15: '#,##0.00;[Red]-#,##0.00',
-        16: '#,##0.00;[Red]-#,##0.00',
-        17: '#,##0.00;[Red]-#,##0.00',
-        18: '#,##0.00;[Red]-#,##0.00',
+        5: '0.00;[Red]-0.00',
+        7: '0.00;[Red]-0.00',
+        8: '0.00;[Red]-0.00',
+        9: '0.00;[Red]-0.00',
+        10: '0.00;[Red]-0.00',
+        11: '0.00;[Red]-0.00',
+        13: '0.00;[Red]-0.00',
+        14: '0.00;[Red]-0.00',
+        15: '0.00;[Red]-0.00',
+        16: '0.00;[Red]-0.00',
+        17: '0.00;[Red]-0.00',
+        18: '0.00;[Red]-0.00',
       },
       resultColumns: [18],
     },
     {
       title: "Přehled zisků a ztrát na STC (Profit Loss Summary STC)",
       offset: 4,
+      normalizeRowStyles: true,
       values: stockSummaryRows,
       numberFormats: {
-        5: '#,##0.00;[Red]-#,##0.00',
-        7: '#,##0.00;[Red]-#,##0.00',
-        8: '#,##0.00;[Red]-#,##0.00',
-        9: '#,##0.00;[Red]-#,##0.00',
-        10: '#,##0.00;[Red]-#,##0.00',
-        11: '#,##0.00;[Red]-#,##0.00',
-        13: '#,##0.00;[Red]-#,##0.00',
-        14: '#,##0.00;[Red]-#,##0.00',
-        15: '#,##0.00;[Red]-#,##0.00',
-        16: '#,##0.00;[Red]-#,##0.00',
-        17: '#,##0.00;[Red]-#,##0.00',
-        18: '#,##0.00;[Red]-#,##0.00',
+        5: '0.00;[Red]-0.00',
+        7: '0.00;[Red]-0.00',
+        8: '0.00;[Red]-0.00',
+        9: '0.00;[Red]-0.00',
+        10: '0.00;[Red]-0.00',
+        11: '0.00;[Red]-0.00',
+        13: '0.00;[Red]-0.00',
+        14: '0.00;[Red]-0.00',
+        15: '0.00;[Red]-0.00',
+        16: '0.00;[Red]-0.00',
+        17: '0.00;[Red]-0.00',
+        18: '0.00;[Red]-0.00',
       },
       resultColumns: [18],
     },
     {
       title: "Přehled zisků a ztrát na CFD (Profit Loss Summary CFD)",
       offset: 2,
+      normalizeRowStyles: true,
       values: cfdSummaryRows,
       numberFormats: {
-        5: '#,##0.00;[Red]-#,##0.00',
-        6: '#,##0.00;[Red]-#,##0.00',
-        7: '#,##0.00;[Red]-#,##0.00',
-        8: '#,##0.00;[Red]-#,##0.00',
+        5: '0.00;[Red]-0.00',
+        6: '0.00;[Red]-0.00',
+        7: '0.00;[Red]-0.00',
+        8: '0.00;[Red]-0.00',
       },
       resultColumns: [8],
     },
     {
       title: "Souhrn zisku a ztráty s úpravami (Profit Loss Summary with adjustments)",
       offset: 3,
+      normalizeRowStyles: true,
       values: adjustmentSummaryRows,
       numberFormats: {
-        5: '#,##0.00;[Red]-#,##0.00',
+        5: '0.00;[Red]-0.00',
         6: "0.0000",
-        7: '#,##0.00;[Red]-#,##0.00',
+        7: '0.00;[Red]-0.00',
       },
       rateColumns: [6],
       resultColumns: [7],
@@ -1056,8 +1065,8 @@ async function buildReport({
       offset: 2,
       values: feesSummaryRows,
       numberFormats: {
-        4: '#,##0.00;[Red]-#,##0.00',
-        6: '#,##0.00;[Red]-#,##0.00',
+        4: '0.00;[Red]-0.00',
+        6: '0.00;[Red]-0.00',
       },
       resultColumns: [6],
     },
@@ -1125,9 +1134,6 @@ async function buildReport({
       && /^(Celkem|Součet|Total)\b/i.test(value.trim()));
     const label = sheet.getRow(firstDataRow + rows.length - 1).getCell(labelIndex + 2);
     setFill(label, "FFFF4500");
-    const style = JSON.parse(JSON.stringify(label.style || {}));
-    style.font = { ...(style.font || {}), bold: true };
-    label.style = style;
   });
 
   const dividendTitleRow = findRow(
@@ -1330,6 +1336,9 @@ async function buildReport({
   }
 
   ensureSectionSpacing(sheet);
+  sheet.eachRow((row) => row.eachCell((cell) => {
+    if (cell.fill?.fgColor?.argb === "FFFF4500") formatTotalCell(cell);
+  }));
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }
