@@ -128,13 +128,20 @@ async function resolveIsinCache(tickers, {
     throw new Error("EODHD ISIN lookup requires a Node.js version with fetch support.");
   }
 
-  const missingTickers = [...new Set(tickers
+  const requestedTickers = [...new Set(tickers
     .map((ticker) => String(ticker || "").trim().toUpperCase())
-    .filter((ticker) => ticker && !cache[ticker]))];
+    .filter(Boolean))];
 
-  for (const ticker of missingTickers) {
-    const isin = await lookupIsin(ticker, token, fetchImpl);
-    cache = saveIsinCache(dataDir, { [ticker]: isin });
+  for (const ticker of requestedTickers) {
+    try {
+      const isin = await lookupIsin(ticker, token, fetchImpl);
+      if (cache[ticker] !== isin) {
+        cache = saveIsinCache(dataDir, { [ticker]: isin });
+      }
+    } catch (error) {
+      if (!cache[ticker]) throw error;
+      console.warn(`EODHD lookup failed for ${ticker}; using the ISIN from isin-cache.json.`);
+    }
   }
   return cache;
 }

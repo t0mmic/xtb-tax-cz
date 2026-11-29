@@ -2,9 +2,10 @@
 
 Nasazení: https://xtb-tax-cz.vercel.app
 
-# XTB Fiscal Report Builder - pro průběžný přehled zisku/ztrát během roku 
-přepočtený kurzem ČNB. 
-Netestováno se všemi typy investičních instrumentů (Nemám vše k dispozici 
+# XTB Fiscal Report Builder - pro průběžný přehled zisku/ztrát během roku
+
+přepočtený kurzem ČNB.
+Netestováno se všemi typy investičních instrumentů (Nemám vše k dispozici
 ale lze upravit)
 
 Lokální webová aplikace pro zpracování exportů XTB a vyplnění šablony
@@ -15,15 +16,15 @@ Lokální webová aplikace pro zpracování exportů XTB a vyplnění šablony
 1. Nainstalujte Node.js 18 nebo novější.
 2. Ve složce projektu spusťte `npm install`.
 3. Spusťte `npm start`.
-4. Otevřete <http://127.0.0.1:3000> (nebo port nastavený v proměnné `PORT`).
+4. Otevřete [http://127.0.0.1:3000](http://127.0.0.1:3000) (nebo port nastavený v proměnné `PORT`).
 5. Vyberte uložené exporty nebo nahrajte XLSX přímo ve webovém rozhraní.
    Nahrané soubory se zpracují v paměti, nejvýše 8 souborů / 20 MB na soubor /
    64 MB celkem, a na disk se neukládají.
 6. Volitelně zadejte EODHD klíč v sekci „EODHD – pro dohledání ISIN“ a vytvořte
-   report. Klíč zůstane pouze v paměti serveru do restartu. Registrace na eohd 
+   report. Klíč zůstane pouze v paměti serveru do restartu. Registrace na eohd
    je zdarma
 
-Pokud je nastaven EODHD klíč, odešle se EODHD tento klíč a symboly instrumentů, 
+Pokud je nastaven EODHD klíč, odešle se EODHD tento klíč a symboly instrumentů,
 pro které zatím není ISIN v lokální cache.
 Zdrojové XLSX ani vygenerovaný report se EODHD neposílají.
 
@@ -75,7 +76,8 @@ Zdrojové XLSX ani vygenerovaný report se EODHD neposílají.
   chybějící ISIN se dohledají přes EODHD Search API (s ID Mapping jako záložním
   zdrojem) a uloží do této cache; bez klíče se použijí jen již uložené hodnoty.
   Pro ticker bez záznamu se
-  zachovává dosavadní hodnota `US`; před daňovým použitím ji zkontrolujte.
+  zachovává dosavadní hodnota `US`; před daňovým použitím všechny ISIN
+  vždy ověřte v reportu XTB. Daňový domicil se může lišit od písmen ISIN.
 
 Výstup je předvyplnění šablony, nikoli daňové stanovisko. Zkontrolujte
 zařazení a výsledné částky před použitím.
