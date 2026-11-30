@@ -307,6 +307,41 @@ function findRow(sheet, text) {
   return -1;
 }
 
+function spliceRowsPreservingMerges(sheet, start, deleteCount, ...insertedRows) {
+  const delta = insertedRows.length - deleteCount;
+  const merges = sheet.model.merges.map((range) => {
+    const [firstCell, lastCell] = range.split(":");
+    const firstRow = Number(firstCell.match(/\d+$/)?.[0]);
+    const lastRow = Number(lastCell.match(/\d+$/)?.[0]);
+    if (!Number.isInteger(firstRow) || !Number.isInteger(lastRow)) {
+      throw new Error(`Neplatný rozsah sloučených buněk v šabloně: ${range}.`);
+    }
+
+    const overlapsDeletion = deleteCount > 0
+      && lastRow >= start
+      && firstRow < start + deleteCount;
+    if (overlapsDeletion && (firstRow < start || lastRow >= start + deleteCount)) {
+      throw new Error(`Nelze upravit řádky přes sloučené buňky šablony: ${range}.`);
+    }
+    if (overlapsDeletion) return null;
+    if (deleteCount === 0 && firstRow < start && lastRow >= start) {
+      throw new Error(`Nelze vložit řádky do sloučených buněk šablony: ${range}.`);
+    }
+
+    if (firstRow >= start + deleteCount) {
+      return range.split(":").map((cell) => cell.replace(
+        /(\d+)$/,
+        (row) => String(Number(row) + delta),
+      )).join(":");
+    }
+    return range;
+  }).filter(Boolean);
+
+  for (const range of sheet.model.merges.slice()) sheet.unMergeCells(range);
+  sheet.spliceRows(start, deleteCount, ...insertedRows);
+  merges.forEach((range) => sheet.mergeCells(range));
+}
+
 function clearSectionTailColumn(sheet, title, headerOffset, column) {
   const titleRow = findRow(sheet, title);
   if (titleRow < 0) return;
@@ -339,11 +374,11 @@ function ensureSectionSpacing(sheet) {
     }
     const rowsToInsert = Math.max(0, SECTION_GAP_ROWS - blankRows);
     if (rowsToInsert) {
-      sheet.spliceRows(titleRow, 0, ...Array.from({ length: rowsToInsert }, () => []));
+      spliceRowsPreservingMerges(sheet, titleRow, 0, ...Array.from({ length: rowsToInsert }, () => []));
       titleRow += rowsToInsert;
     } else if (blankRows > SECTION_GAP_ROWS) {
       const rowsToRemove = blankRows - SECTION_GAP_ROWS;
-      sheet.spliceRows(titleRow - blankRows, rowsToRemove);
+      spliceRowsPreservingMerges(sheet, titleRow - blankRows, rowsToRemove);
       titleRow -= rowsToRemove;
     }
 
@@ -442,7 +477,7 @@ function writeSection(
   const extraRows = Math.max(0, values.length - capacity);
   if (extraRows) {
     const insertAt = nextSectionRow;
-    sheet.spliceRows(insertAt, 0, ...Array.from({ length: extraRows }, () => []));
+    spliceRowsPreservingMerges(sheet, insertAt, 0, ...Array.from({ length: extraRows }, () => []));
     const styleSource = sheet.getRow(firstDataRow);
     for (let rowNumber = insertAt; rowNumber < insertAt + extraRows; rowNumber += 1) {
       const row = sheet.getRow(rowNumber);
@@ -480,6 +515,10 @@ function writeSection(
     const row = sheet.getRow(rowNumber);
     for (let column = 1; column <= Math.max(row.cellCount, 23); column += 1) {
       row.getCell(column).value = null;
+    }
+    if (rowNumber >= firstDataRow + values.length) {
+      rateColumns.forEach((column) => clearFill(row.getCell(column), RATE_FILL));
+      resultColumns.forEach((column) => clearFill(row.getCell(column), RESULT_FILL));
     }
   }
   values.forEach((value, index) => {
@@ -707,6 +746,9 @@ async function buildReport({
   sheet.getCell("C12").value = "CZK účty (výsledek v CZK)";
   sheet.getCell("D12").value = "Cizí měna (přepočteno do CZK)";
   sheet.getCell("E12").value = "Celkem (CZK)";
+  setFill(sheet.getCell("C12"), "FF548236");
+  setFill(sheet.getCell("D12"), "FF548236");
+  setFill(sheet.getCell("E12"), "FF548236");
   summaryRows.forEach((row, index) => {
     [3, 4, 5].forEach((column, bucket) => {
       sheet.getCell(13 + index, column).value = row[bucket];
@@ -942,7 +984,7 @@ async function buildReport({
     },
     {
       title: "Seznam transakcí s Frakčními právy (List of Fractional Shares Transactions)",
-      offset: 3,
+      offset: 2,
       normalizeRowStyles: true,
       dateColumns: [6, 13],
       numberFormats: {
@@ -1133,26 +1175,19 @@ async function buildReport({
     const labelIndex = lastValues.findIndex((value) => typeof value === "string"
       && /^(Celkem|Součet|Total)\b/i.test(value.trim()));
     const label = sheet.getRow(firstDataRow + rows.length - 1).getCell(labelIndex + 2);
-    setFill(label, "FFFF4500");
   });
 
-  const dividendTitleRow = findRow(
-    sheet,
-    "Seznam dividend a dalších peněžních operací (List of Dividends and other cash operations)",
-  );
+  const dividendTitleRow = findRow(sheet, "Seznam dividend a dalších peněžních operací (List of Dividends and other cash operations)");
+  if (dividendTitleRow > 0) {
+    const header = sheet.getRow(dividendTitleRow + 2);
+    setFill(header.getCell(12), "FF548236");
+  }
   const stockTitleRow = findRow(sheet, "Seznam transakcí na STC/ETF (List of Stock Transactions)");
-  const fractionalTitleRow = findRow(
-    sheet,
-    "Seznam transakcí s Frakčními právy (List of Fractional Shares Transactions)",
-  );
+  const fractionalTitleRow = findRow(sheet, "Seznam transakcí s Frakčními právy (List of Fractional Shares Transactions)");
   const rateName = rateType === "CNB" ? "ČNB" : "MF";
-  for (const titleRow of [stockTitleRow, fractionalTitleRow]) {
+  for (const [titleRow, headerOffset] of [[stockTitleRow, 3], [fractionalTitleRow, 2]]) {
     if (titleRow < 0) continue;
-    const header = sheet.getRow(titleRow + 3);
-    cloneStyle(header.getCell(23), header.getCell(21));
-    cloneStyle(header.getCell(22), header.getCell(24));
-    cloneStyle(header.getCell(23), header.getCell(25));
-    cloneStyle(header.getCell(23), header.getCell(26));
+    const header = sheet.getRow(titleRow + headerOffset);
     header.getCell(18).value = "Kurz XTB při prodeji";
     header.getCell(19).value = "Kurz XTB při nákupu";
     header.getCell(20).value = `Kurz ${rateName} při nákupu (CZK/j.)`;
@@ -1169,24 +1204,19 @@ async function buildReport({
   const cfdTitleRow = findRow(sheet, "Seznam CFD transakcí (List of CFD Transactions)");
   if (cfdTitleRow > 0) {
     const header = sheet.getRow(cfdTitleRow + 2);
-    cloneStyle(header.getCell(16), header.getCell(15));
     header.getCell(14).value = `Kurz ${rateName} (CZK/1 jednotku)`;
     header.getCell(15).value = "Zisk/ztráta (CZK)";
     header.getCell(16).value = null;
-    setFill(header.getCell(16), "FFFFFFFF");
   }
   const openTradesTitleRow = findRow(sheet, "Seznam otevřených obchodů (List of Open Trades)");
   if (openTradesTitleRow > 0) {
     const header = sheet.getRow(openTradesTitleRow + 2);
-    cloneStyle(header.getCell(16), header.getCell(15));
     header.getCell(14).value = `Kurz ${rateName} (CZK/1 jednotku)`;
     header.getCell(15).value = "Zisk/ztráta (CZK)";
     header.getCell(16).value = null;
-    setFill(header.getCell(16), "FFFFFFFF");
   }
   if (dividendTitleRow > 0) {
     const header = sheet.getRow(dividendTitleRow + 2);
-    cloneStyle(header.getCell(13), header.getCell(12));
     header.getCell(6).value = "Částka v měně účtu (XTB)";
     header.getCell(7).value = "Původní částka (USD)";
     header.getCell(8).value = "ISIN";
@@ -1195,54 +1225,40 @@ async function buildReport({
     header.getCell(11).value = `Kurz ${rateName} (CZK/1 jednotku)`;
     header.getCell(12).value = "Po přepočtu (CZK)";
     header.getCell(13).value = null;
-    setFill(header.getCell(10), "FFFFFFFF");
-    setFontColor(header.getCell(10), "FF000000");
-    setFill(header.getCell(13), "FFFFFFFF");
+    setFill(header.getCell(12), "FFE2F0D9");
   }
-  const feesTitleRow = findRow(
-    sheet,
-    "Seznam poplatků, bonusů, úrokových sazeb peněžních toků (List of Fees, Bonuses, Interest Rates cashflows)",
-  );
+  const feesTitleRow = findRow(sheet, "Seznam poplatků, bonusů, úrokových sazeb peněžních toků (List of Fees, Bonuses, Interest Rates cashflows)");
   if (feesTitleRow > 0) {
     const header = sheet.getRow(feesTitleRow + 2);
-    cloneStyle(header.getCell(12), header.getCell(11));
+    cloneStyle(header.getCell(7), header.getCell(8));
+    cloneStyle(header.getCell(7), header.getCell(9));
     header.getCell(8).value = "Měna přepočtu";
     header.getCell(9).value = "Částka v měně";
     header.getCell(10).value = `Kurz ${rateName} (CZK/1 jednotku)`;
     header.getCell(11).value = "Po přepočtu (CZK)";
     header.getCell(12).value = null;
-    setFill(header.getCell(12), "FFFFFFFF");
   }
   const adjustmentTitleRow = findRow(sheet, "Úpravy transakcí (Transaction adjustments)");
   if (adjustmentTitleRow > 0) {
     const header = sheet.getRow(adjustmentTitleRow + 2);
-    cloneStyle(header.getCell(13), header.getCell(12));
     header.getCell(9).value = "Měna přepočtu";
     header.getCell(10).value = "Částka v měně";
     header.getCell(11).value = `Kurz ${rateName} (CZK/1 jednotku)`;
     header.getCell(12).value = "Po přepočtu (CZK)";
     header.getCell(13).value = null;
-    setFill(header.getCell(13), "FFFFFFFF");
   }
-  const adjustmentSummaryTitleRow = findRow(
-    sheet,
-    "Souhrn zisku a ztráty s úpravami (Profit Loss Summary with adjustments)",
-  );
+  const adjustmentSummaryTitleRow = findRow(sheet, "Souhrn zisku a ztráty s úpravami (Profit Loss Summary with adjustments)");
   if (adjustmentSummaryTitleRow > 0) {
-    sheet.getRow(adjustmentSummaryTitleRow + 3).getCell(6).value = `Kurz ${rateName} (CZK/1 jednotku)`;
+    const header = sheet.getRow(adjustmentSummaryTitleRow + 3);
+    header.getCell(6).value = `Kurz ${rateName} (CZK/1 jednotku)`;
+    setFill(header.getCell(6), "FF797C9C");
   }
-  const feesSummaryTitleRow = findRow(
-    sheet,
-    "Souhrn peněžních toků v rámci poplatků, prémií, úroků (Fees, Bonuses, Interest Rates cashflows Summary)",
-  );
+  const feesSummaryTitleRow = findRow(sheet, "Souhrn peněžních toků v rámci poplatků, prémií, úroků (Fees, Bonuses, Interest Rates cashflows Summary)");
   if (feesSummaryTitleRow > 0) {
     const header = sheet.getRow(feesSummaryTitleRow + 2);
-    cloneStyle(header.getCell(7), header.getCell(6));
     header.getCell(5).value = "Metoda přepočtu";
     header.getCell(6).value = "Po přepočtu (CZK)";
     header.getCell(7).value = null;
-    setFill(header.getCell(5), "FFFFFFFF");
-    setFill(header.getCell(7), "FFFFFFFF");
   }
   clearSectionTailColumn(
     sheet,
@@ -1269,9 +1285,7 @@ async function buildReport({
     13,
   );
   clearSectionTailColumn(sheet, "Úpravy transakcí (Transaction adjustments)", 2, 13);
-  clearSectionTailColumn(
-    sheet,
-    "Souhrn peněžních toků v rámci poplatků, prémií, úroků (Fees, Bonuses, Interest Rates cashflows Summary)",
+  clearSectionTailColumn(sheet, "Souhrn peněžních toků v rámci poplatků, prémií, úroků (Fees, Bonuses, Interest Rates cashflows Summary)",
     2,
     7,
   );
