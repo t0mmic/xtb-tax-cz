@@ -420,12 +420,6 @@ function setFill(cell, color, emphasize = false) {
   cell.style = style;
 }
 
-function setFontColor(cell, color) {
-  const style = cell.style ? JSON.parse(JSON.stringify(cell.style)) : {};
-  style.font = { ...(style.font || {}), color: { argb: color } };
-  cell.style = style;
-}
-
 function formatTotalCell(cell) {
   const style = cell.style ? JSON.parse(JSON.stringify(cell.style)) : {};
   style.font = { ...(style.font || {}), bold: true, color: { argb: "FFFFFFFF" } };
@@ -746,9 +740,6 @@ async function buildReport({
   sheet.getCell("C12").value = "CZK účty (výsledek v CZK)";
   sheet.getCell("D12").value = "Cizí měna (přepočteno do CZK)";
   sheet.getCell("E12").value = "Celkem (CZK)";
-  setFill(sheet.getCell("C12"), "FF548236");
-  setFill(sheet.getCell("D12"), "FF548236");
-  setFill(sheet.getCell("E12"), "FF548236");
   summaryRows.forEach((row, index) => {
     [3, 4, 5].forEach((column, bucket) => {
       sheet.getCell(13 + index, column).value = row[bucket];
@@ -1178,24 +1169,15 @@ async function buildReport({
   });
 
   const dividendTitleRow = findRow(sheet, "Seznam dividend a dalších peněžních operací (List of Dividends and other cash operations)");
-  if (dividendTitleRow > 0) {
-    const header = sheet.getRow(dividendTitleRow + 2);
-    setFill(header.getCell(12), "FF548236");
-  }
   const stockTitleRow = findRow(sheet, "Seznam transakcí na STC/ETF (List of Stock Transactions)");
   const fractionalTitleRow = findRow(sheet, "Seznam transakcí s Frakčními právy (List of Fractional Shares Transactions)");
   const rateName = rateType === "CNB" ? "ČNB" : "MF";
   for (const [titleRow, headerOffset] of [[stockTitleRow, 3], [fractionalTitleRow, 2]]) {
     if (titleRow < 0) continue;
     const header = sheet.getRow(titleRow + headerOffset);
-    header.getCell(18).value = "Kurz XTB při prodeji";
-    header.getCell(19).value = "Kurz XTB při nákupu";
     header.getCell(20).value = `Kurz ${rateName} při nákupu (CZK/j.)`;
-    header.getCell(21).value = "Nákup po přepočtu (CZK)";
     header.getCell(22).value = `Kurz ${rateName} při prodeji (CZK/j.)`;
-    header.getCell(23).value = "Prodej po přepočtu (CZK)";
     header.getCell(24).value = `Kurz ${rateName} pro poplatek (CZK/j.)`;
-    header.getCell(25).value = "Poplatek po přepočtu (CZK)";
     header.getCell(26).value = `Čistý zisk/ztráta dle ${rateName} (CZK)`;
     for (const [column, width] of [[20, 14], [21, 18], [22, 14], [23, 18], [24, 14], [25, 18], [26, 22]]) {
       sheet.getColumn(column).width = width;
@@ -1218,46 +1200,30 @@ async function buildReport({
   if (dividendTitleRow > 0) {
     const header = sheet.getRow(dividendTitleRow + 2);
     header.getCell(6).value = "Částka v měně účtu (XTB)";
-    header.getCell(7).value = "Původní částka (USD)";
-    header.getCell(8).value = "ISIN";
-    header.getCell(9).value = "Odvozený kurz do měny účtu";
-    header.getCell(10).value = "Poznámka k částce";
+    header.getCell(7).value = "Původní částka (měna)";
     header.getCell(11).value = `Kurz ${rateName} (CZK/1 jednotku)`;
-    header.getCell(12).value = "Po přepočtu (CZK)";
     header.getCell(13).value = null;
-    setFill(header.getCell(12), "FFE2F0D9");
   }
   const feesTitleRow = findRow(sheet, "Seznam poplatků, bonusů, úrokových sazeb peněžních toků (List of Fees, Bonuses, Interest Rates cashflows)");
   if (feesTitleRow > 0) {
     const header = sheet.getRow(feesTitleRow + 2);
-    cloneStyle(header.getCell(7), header.getCell(8));
-    cloneStyle(header.getCell(7), header.getCell(9));
-    header.getCell(8).value = "Měna přepočtu";
-    header.getCell(9).value = "Částka v měně";
     header.getCell(10).value = `Kurz ${rateName} (CZK/1 jednotku)`;
-    header.getCell(11).value = "Po přepočtu (CZK)";
     header.getCell(12).value = null;
   }
   const adjustmentTitleRow = findRow(sheet, "Úpravy transakcí (Transaction adjustments)");
   if (adjustmentTitleRow > 0) {
     const header = sheet.getRow(adjustmentTitleRow + 2);
-    header.getCell(9).value = "Měna přepočtu";
-    header.getCell(10).value = "Částka v měně";
     header.getCell(11).value = `Kurz ${rateName} (CZK/1 jednotku)`;
-    header.getCell(12).value = "Po přepočtu (CZK)";
     header.getCell(13).value = null;
   }
   const adjustmentSummaryTitleRow = findRow(sheet, "Souhrn zisku a ztráty s úpravami (Profit Loss Summary with adjustments)");
   if (adjustmentSummaryTitleRow > 0) {
     const header = sheet.getRow(adjustmentSummaryTitleRow + 3);
     header.getCell(6).value = `Kurz ${rateName} (CZK/1 jednotku)`;
-    setFill(header.getCell(6), "FF797C9C");
   }
   const feesSummaryTitleRow = findRow(sheet, "Souhrn peněžních toků v rámci poplatků, prémií, úroků (Fees, Bonuses, Interest Rates cashflows Summary)");
   if (feesSummaryTitleRow > 0) {
     const header = sheet.getRow(feesSummaryTitleRow + 2);
-    header.getCell(5).value = "Metoda přepočtu";
-    header.getCell(6).value = "Po přepočtu (CZK)";
     header.getCell(7).value = null;
   }
   clearSectionTailColumn(
